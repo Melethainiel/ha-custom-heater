@@ -94,7 +94,7 @@ const STYLES = `
     border-color: var(--primary-color, #03a9f4);
     color: var(--text-primary-color, #fff);
   }
-  .stats { display: flex; flex-wrap: wrap; gap: 24px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; }
   .stat .label {
     font-size: 12px;
     text-transform: uppercase;
@@ -291,6 +291,20 @@ class ChauffageIntelligentPanel extends HTMLElement {
       });
       this._grid = result.grid;
       this._baseline = JSON.parse(JSON.stringify(result.grid));
+      await this._loadRooms();
+    } catch (err) {
+      this._error = String(err.message || err);
+      this._render();
+    }
+  }
+
+  async _resumeSchedule() {
+    try {
+      await this._hass.callWS({
+        type: "chauffage_intelligent/override/set",
+        piece_id: this._currentId,
+        temperature: null,
+      });
       await this._loadRooms();
     } catch (err) {
       this._error = String(err.message || err);
@@ -507,6 +521,21 @@ class ChauffageIntelligentPanel extends HTMLElement {
       stat.appendChild(valueNode);
       card.appendChild(stat);
     });
+
+    // A manual override (or "off") outlives the current slot until the next
+    // transition: let the user hand control back to the schedule right away.
+    if (room.source === "manuel" || room.source === "off") {
+      const spacer = document.createElement("div");
+      spacer.className = "spacer";
+      card.appendChild(spacer);
+
+      const resume = document.createElement("button");
+      resume.id = "resume";
+      resume.className = "primary resume";
+      resume.textContent = "Reprendre le planning";
+      resume.addEventListener("click", () => this._resumeSchedule());
+      card.appendChild(resume);
+    }
 
     return card;
   }
